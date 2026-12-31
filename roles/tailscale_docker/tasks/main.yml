@@ -14,7 +14,7 @@
 - name: "{{ tailscale_docker_role_label }} | Create Tailscale authorized_keys file"
   ansible.builtin.template:
     src: "templates/authorized_keys.j2"
-    dest: "{{ tailscale_docker_ssh_keys_file }}"
+    dest: "{{  tailscale_docker_ssh_keys_file  }}"
     owner: "root"
     group: "root"
     mode: "0600"
@@ -35,13 +35,27 @@
       {{ tailscale_docker_extra_env | default({}) | combine({
         "TS_AUTHKEY": "{{ tailscale_docker_authkey }}",
         "TS_STATE_DIR": "/var/lib/tailscale",
+        "TS_EXTRA_ARGS": ""
       }) }}
+
+- name: "{{ tailscale_docker_role_label }} | Define Tailscale advertise_routes"
+  ansible.builtin.set_fact:
+    _tailscale_docker_advertise_routes: |
+      {{ "--advertise-routes=" ~ (tailscale_docker_advertised_routes | join(",")) }}
+    _tailscale_docker_exit_node: "--advertise-exit-node"
+  when: tailscale_docker_advertised_routes is defined and tailscale_docker_advertised_routes | length > 0
+
+- name: "{{ tailscale_docker_role_label }} | Define Tailscale advertise_routes"
+  ansible.builtin.set_fact:
+    _tailscale_docker_advertise_routes: |
+      {{ "--advertise-routes=" ~ (tailscale_docker_advertised_routes | join(",")) }}
+  when: tailscale_docker_advertised_routes is defined and tailscale_docker_advertised_routes | length > 0
 
 - name: "{{ tailscale_docker_role_label }} | Define Tailscale advertise_routes }}"
   ansible.builtin.set_fact:
     _tailscale_docker_env: |
       {{ _tailscale_docker_env | default({}) | combine({
-        "TS_EXTRA_ARGS": (tailscale_docker_advertised_routes is defined and tailscale_docker_advertised_routes | length > 0) | ternary("--advertise-routes=" ~ (tailscale_docker_advertised_routes | join(",")), "")
+        "TS_EXTRA_ARGS": _tailscale_docker_advertise_routes | default('') + " " + _tailscale_docker_exit_node | default('')
       }) }}
 
 - name: "{{ tailscale_docker_role_label }} | Create Tailscale Container"
